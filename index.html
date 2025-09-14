@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>音乐API集成示例</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .container {
+            margin-bottom: 30px;
+        }
+        input, select, button {
+            margin: 5px;
+            padding: 8px;
+        }
+        #results, #lyricResult, #urlResult {
+            margin-top: 10px;
+            padding: 10px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            min-height: 50px;
+        }
+        .song-item {
+            padding: 10px;
+            border-bottom: 1px solid #eee;
+            cursor: pointer;
+        }
+        .song-item:hover {
+            background-color: #f5f5f5;
+        }
+    </style>
+</head>
+<body>
+    <h1>音乐API集成示例</h1>
+
+    <!-- 搜索功能 -->
+    <div class="container">
+        <h2>搜索歌曲</h2>
+        <select id="server">
+            <option value="netease">网易云音乐</option>
+            <option value="tencent">QQ音乐</option>
+            <option value="kugou">酷狗音乐</option>
+            <option value="baidu">百度音乐</option>
+            <option value="kuwo">酷我音乐</option>
+            <option value="xiami">虾米音乐</option>
+        </select>
+        <input type="text" id="keyword" placeholder="输入歌曲名或歌手名">
+        <button onclick="searchMusic()">搜索</button>
+        <div id="results"></div>
+    </div>
+
+    <!-- 歌词功能 -->
+    <div class="container">
+        <h2>获取歌词</h2>
+        <input type="text" id="lyricId" placeholder="输入歌曲ID">
+        <button onclick="getLyric()">获取歌词</button>
+        <div id="lyricResult"></div>
+    </div>
+
+    <!-- 歌曲URL功能 -->
+    <div class="container">
+        <h2>获取歌曲URL</h2>
+        <input type="text" id="urlId" placeholder="输入歌曲ID">
+        <select id="bitrate">
+            <option value="128">128kbps</option>
+            <option value="320" selected>320kbps</option>
+            <option value="flac">无损(FLAC)</option>
+        </select>
+        <button onclick="getSongUrl()">获取URL</button>
+        <div id="urlResult"></div>
+    </div>
+
+    <script>
+        // 当前选中的服务器
+        let currentServer = 'netease';
+        
+        // 更新当前服务器
+        document.getElementById('server').addEventListener('change', function() {
+            currentServer = this.value;
+        });
+
+        // 搜索音乐
+        function searchMusic() {
+            const keyword = document.getElementById('keyword').value.trim();
+            if (!keyword) return;
+
+            const resultsDiv = document.getElementById('results');
+            resultsDiv.innerHTML = '搜索中...';
+
+            // 调用后端API (实际应用中需要替换为你的后端接口)
+            fetch('music_api.php', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                },
+                body: `action=search&server=${currentServer}&keyword=${encodeURIComponent(keyword)}`
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.error) {
+                    resultsDiv.innerHTML = `错误: ${data.error}`;
+                    return;
+                }
+
+                let html = '';
+                data.forEach(song => {
+                    html += `
+                        <div class="song-item" onclick="selectSong('${song.id}', '${song.name}')">
+                            <strong>${song.name}</strong> - ${song.artist.join(', ')}
+                            <br>专辑: ${song.album}
+                            <br>ID: ${song.id}
+                        </div>
+                    `;
+                });
+                resultsDiv.innerHTML = html;
+            })
+            .catch(error => {
+                resultsDiv.innerHTML = `请求失败: ${error.message}`;
+            });
+        }
+
+        // 选择歌曲，自动填充ID到相关输入框
+        function selectSong(id, name) {
+            document.getElementById('lyricId').value = id;
+            document.getElementById('urlId').value = id;
+            alert(`已选择歌曲: ${name}\nID: ${id}`);
+        }
+
+        // 获取歌词
+        function getLyric() {
+            const id = document.getElementById('lyricId').value.trim();
+            if (!id) return;
+
+            const lyricDiv = document.getElementById('lyricResult');
+            lyricDiv.innerHTML = '获取歌词中...';
+
+            fetch('music_api.php', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                },
+                body: `action=lyric&server=${currentServer}&id=${id}`
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.error) {
+                    lyricDiv.innerHTML = `错误: ${data.error}`;
+                    return;
+                }
+
+                if (data.lyric) {
+                    // 格式化歌词显示
+                    const formattedLyric = data.lyric.replace(/\n/g, '<br>');
+                    lyricDiv.innerHTML = `<strong>歌词:</strong><br>${formattedLyric}`;
+                } else {
+                    lyricDiv.innerHTML = '未找到歌词';
+                }
+            })
+            .catch(error => {
+                lyricDiv.innerHTML = `请求失败: ${error.message}`;
+            });
+        }
+
+        // 获取歌曲URL
+        function getSongUrl() {
+            const id = document.getElementById('urlId').value.trim();
+            const br = document.getElementById('bitrate').value;
+            if (!id) return;
+
+            const urlDiv = document.getElementById('urlResult');
+            urlDiv.innerHTML = '获取歌曲URL中...';
+
+            fetch('music_api.php', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                },
+                body: `action=url&server=${currentServer}&id=${id}&br=${br}`
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.error) {
+                    urlDiv.innerHTML = `错误: ${data.error}`;
+                    return;
+                }
+
+                if (data.url) {
+                    urlDiv.innerHTML = `
+                        <strong>歌曲URL:</strong><br>
+                        <a href="${data.url}" target="_blank">${data.url}</a>
+                        <br>比特率: ${data.br}kbps
+                        <br>大小: ${data.size ? (data.size / 1024 / 1024).toFixed(2) + 'MB' : '未知'}
+                        <br><audio controls src="${data.url}">您的浏览器不支持音频播放</audio>
+                    `;
+                } else {
+                    urlDiv.innerHTML = '未找到歌曲资源';
+                }
+            })
+            .catch(error => {
+                urlDiv.innerHTML = `请求失败: ${error.message}`;
+            });
+        }
+    </script>
+</body>
+</html>
